@@ -17,7 +17,7 @@ import { SUPPLIER_FIELDS } from "@/lib/admin/forms";
 import { formatARS } from "@/lib/admin/money";
 import { isUuid } from "@/lib/admin/params";
 import { whatsAppUrl } from "@/lib/admin/phone";
-import { getSettings } from "@/lib/admin/queries";
+import { getSettings, ensure } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -29,26 +29,28 @@ export default async function SupplierPage({ params }: { params: Promise<{ id: s
     if (!isUuid(id)) notFound();
     const db = await getDb();
     const [{ data: s }, { data: products }, { data: reorder }, { data: purchases }, settings] =
-        await Promise.all([
-            db.from("suppliers").select("*").eq("id", id).maybeSingle(),
-            db
-                .from("products")
-                .select("id, sku, name, cost, price, stock, min_stock, active")
-                .eq("supplier_id", id)
-                .order("name"),
-            db
-                .from("v_low_stock")
-                .select("id, sku, name, stock, min_stock, suggested_quantity, cost")
-                .eq("supplier_id", id)
-                .order("name"),
-            db
-                .from("purchases")
-                .select("id, number, occurred_at, total, voided_at")
-                .eq("supplier_id", id)
-                .order("occurred_at", { ascending: false })
-                .limit(15),
-            getSettings(db),
-        ]);
+        ensure(
+            await Promise.all([
+                db.from("suppliers").select("*").eq("id", id).maybeSingle(),
+                db
+                    .from("products")
+                    .select("id, sku, name, cost, price, stock, min_stock, active")
+                    .eq("supplier_id", id)
+                    .order("name"),
+                db
+                    .from("v_low_stock")
+                    .select("id, sku, name, stock, min_stock, suggested_quantity, cost")
+                    .eq("supplier_id", id)
+                    .order("name"),
+                db
+                    .from("purchases")
+                    .select("id, number, occurred_at, total, voided_at")
+                    .eq("supplier_id", id)
+                    .order("occurred_at", { ascending: false })
+                    .limit(15),
+                getSettings(db),
+            ]),
+        );
     if (!s) notFound();
 
     const list = reorder ?? [];

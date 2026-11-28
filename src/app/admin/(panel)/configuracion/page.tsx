@@ -10,7 +10,7 @@ import {
 } from "@/components/admin/settings/SettingsPanels";
 import { PageHeader } from "@/components/admin/ui/misc";
 import { getDb, getUserEmail } from "@/lib/admin/auth";
-import { getSettings } from "@/lib/admin/queries";
+import { getSettings, ensure } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -26,28 +26,30 @@ export default async function SettingsPage() {
         { data: categories },
         { data: txCategories },
         { data: services },
-    ] = await Promise.all([
-        getSettings(db),
-        getUserEmail(),
-        db
-            .from("accounts")
-            .select("id, name, kind, initial_balance, active, sort_order")
-            .order("sort_order"),
-        db
-            .from("categories")
-            .select("id, name, income_category_id")
-            .order("sort_order")
-            .order("name"),
-        db
-            .from("transaction_categories")
-            .select("id, name, type, report_group, active, code")
-            .order("type")
-            .order("sort_order"),
-        db
-            .from("services")
-            .select("id, name, description, price, active, sort_order")
-            .order("sort_order"),
-    ]);
+    ] = ensure(
+        await Promise.all([
+            getSettings(db),
+            getUserEmail(),
+            db
+                .from("accounts")
+                .select("id, name, kind, initial_balance, active, sort_order")
+                .order("sort_order"),
+            db
+                .from("categories")
+                .select("id, name, income_category_id")
+                .order("sort_order")
+                .order("name"),
+            db
+                .from("transaction_categories")
+                .select("id, name, type, report_group, active, code")
+                .order("type")
+                .order("sort_order"),
+            db
+                .from("services")
+                .select("id, name, description, price, active, sort_order")
+                .order("sort_order"),
+        ]),
+    );
 
     const incomeOptions = (txCategories ?? [])
         .filter(function (c) {

@@ -17,6 +17,7 @@ import { param, type SearchParams } from "@/lib/admin/params";
 import { normalize } from "@/lib/admin/search";
 import { OPEN_STATUSES, WORK_ORDER_STATUSES, type WorkOrderStatus } from "@/lib/admin/types";
 import { cn } from "@/lib/admin/cn";
+import { ensure } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -80,11 +81,13 @@ export default async function WorkOrdersPage({ searchParams }: { searchParams: S
     );
 
     if (view === "tablero") {
-        const { data } = await db
-            .from("work_orders")
-            .select(SELECT)
-            .in("status", OPEN_STATUSES)
-            .order("received_at");
+        const { data } = ensure(
+            await db
+                .from("work_orders")
+                .select(SELECT)
+                .in("status", OPEN_STATUSES)
+                .order("received_at"),
+        );
         const orders = data ?? [];
         return (
             <div>
@@ -162,7 +165,7 @@ export default async function WorkOrdersPage({ searchParams }: { searchParams: S
     } else if (status === "abiertas") {
         query = query.in("status", OPEN_STATUSES);
     }
-    const { data } = await query;
+    const { data } = ensure(await query);
     let orders = data ?? [];
     if (q) {
         const nq = normalize(q);

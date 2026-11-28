@@ -8,6 +8,7 @@ import { Table, TableWrap, Td, Th, Tr } from "@/components/admin/ui/table";
 import { getDb } from "@/lib/admin/auth";
 import { SUPPLIER_FIELDS } from "@/lib/admin/forms";
 import { formatARS } from "@/lib/admin/money";
+import { ensure } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -16,11 +17,13 @@ export const metadata: Metadata = { title: "Proveedores" };
 
 export default async function SuppliersPage() {
     const db = await getDb();
-    const [{ data: suppliers }, { data: low }, { data: products }] = await Promise.all([
-        db.from("suppliers").select("*").order("name"),
-        db.from("v_low_stock").select("supplier_id"),
-        db.from("products").select("supplier_id, stock, cost").eq("active", true),
-    ]);
+    const [{ data: suppliers }, { data: low }, { data: products }] = ensure(
+        await Promise.all([
+            db.from("suppliers").select("*").order("name"),
+            db.from("v_low_stock").select("supplier_id"),
+            db.from("products").select("supplier_id, stock, cost").eq("active", true),
+        ]),
+    );
     const lowBy = new Map<string, number>();
     for (const l of low ?? []) {
         if (l.supplier_id) lowBy.set(l.supplier_id, (lowBy.get(l.supplier_id) ?? 0) + 1);

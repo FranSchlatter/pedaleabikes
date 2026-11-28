@@ -4,7 +4,7 @@ import { WorkOrderEditor } from "@/components/admin/work-orders/WorkOrderEditor"
 import { getDb } from "@/lib/admin/auth";
 import { bikeLabel } from "@/lib/admin/labels";
 import { isUuid, param, type SearchParams } from "@/lib/admin/params";
-import { getSettings } from "@/lib/admin/queries";
+import { getSettings, ensure } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -22,23 +22,27 @@ export default async function WorkOrderPage({
     const sp = await searchParams;
     if (!isUuid(id)) notFound();
     const db = await getDb();
-    const [{ data: wo }, settings, { data: categories }] = await Promise.all([
-        db
-            .from("work_orders")
-            .select(
-                "*, customers(id, name, phone), bikes(id, brand, model, wheel_size, bike_type, color), accounts(name), work_order_items(*), transactions(id, amount, voided_at, transaction_categories(name))",
-            )
-            .eq("id", id)
-            .maybeSingle(),
-        getSettings(db),
-        db.from("transaction_categories").select("id, code").eq("code", "taller"),
-    ]);
+    const [{ data: wo }, settings, { data: categories }] = ensure(
+        await Promise.all([
+            db
+                .from("work_orders")
+                .select(
+                    "*, customers(id, name, phone), bikes(id, brand, model, wheel_size, bike_type, color), accounts(name), work_order_items(*), transactions(id, amount, voided_at, transaction_categories(name))",
+                )
+                .eq("id", id)
+                .maybeSingle(),
+            getSettings(db),
+            db.from("transaction_categories").select("id, code").eq("code", "taller"),
+        ]),
+    );
     if (!wo) notFound();
 
-    const { data: bikes } = await db
-        .from("bikes")
-        .select("id, brand, model, wheel_size, bike_type, color")
-        .eq("customer_id", wo.customer_id);
+    const { data: bikes } = ensure(
+        await db
+            .from("bikes")
+            .select("id, brand, model, wheel_size, bike_type, color")
+            .eq("customer_id", wo.customer_id),
+    );
 
     const items = [...wo.work_order_items]
         .sort(function (a, b) {

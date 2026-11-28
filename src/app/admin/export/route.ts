@@ -3,7 +3,7 @@ import { getDb } from "@/lib/admin/auth";
 import { dayBounds, isValidDate, toArDate, todayAR, TIMEZONE } from "@/lib/admin/dates";
 import { bikeLabel } from "@/lib/admin/labels";
 import { isUuid } from "@/lib/admin/params";
-import { fetchAll } from "@/lib/admin/queries";
+import { fetchAll, ensure } from "@/lib/admin/queries";
 import { statusLabel } from "@/lib/admin/types";
 import type { Db } from "@/lib/supabase/server";
 
@@ -283,7 +283,7 @@ async function buildSheets(db: Db, table: string, url: URL): Promise<Sheet[] | n
             ];
         }
         case "suppliers": {
-            const { data } = await db.from("suppliers").select("*").order("name");
+            const { data } = ensure(await db.from("suppliers").select("*").order("name"));
             return [
                 {
                     name: "Proveedores",
@@ -325,7 +325,7 @@ async function buildSheets(db: Db, table: string, url: URL): Promise<Sheet[] | n
             const supplier = url.searchParams.get("proveedor");
             let q = db.from("v_low_stock").select("*").order("supplier_name").order("name");
             if (isUuid(supplier ?? undefined)) q = q.eq("supplier_id", supplier!);
-            const { data } = await q;
+            const { data } = ensure(await q);
             return [
                 {
                     name: "Reposición",

@@ -17,6 +17,7 @@ import { bikeLabel } from "@/lib/admin/labels";
 import { formatARS } from "@/lib/admin/money";
 import { isUuid } from "@/lib/admin/params";
 import { whatsAppUrl } from "@/lib/admin/phone";
+import { ensure } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -27,21 +28,23 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
     const { id } = await params;
     if (!isUuid(id)) notFound();
     const db = await getDb();
-    const [{ data: c }, { data: orders }, { data: sales }] = await Promise.all([
-        db.from("customers").select("*, bikes(*)").eq("id", id).maybeSingle(),
-        db
-            .from("work_orders")
-            .select(
-                "id, number, status, received_at, delivered_at, final_price, problem, bikes(brand, model, wheel_size, bike_type, color)",
-            )
-            .eq("customer_id", id)
-            .order("received_at", { ascending: false }),
-        db
-            .from("sales")
-            .select("id, number, occurred_at, total, voided_at, sale_items(description)")
-            .eq("customer_id", id)
-            .order("occurred_at", { ascending: false }),
-    ]);
+    const [{ data: c }, { data: orders }, { data: sales }] = ensure(
+        await Promise.all([
+            db.from("customers").select("*, bikes(*)").eq("id", id).maybeSingle(),
+            db
+                .from("work_orders")
+                .select(
+                    "id, number, status, received_at, delivered_at, final_price, problem, bikes(brand, model, wheel_size, bike_type, color)",
+                )
+                .eq("customer_id", id)
+                .order("received_at", { ascending: false }),
+            db
+                .from("sales")
+                .select("id, number, occurred_at, total, voided_at, sale_items(description)")
+                .eq("customer_id", id)
+                .order("occurred_at", { ascending: false }),
+        ]),
+    );
     if (!c) notFound();
 
     const spent =

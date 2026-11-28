@@ -8,6 +8,7 @@ import { getDb } from "@/lib/admin/auth";
 import { formatDateTime } from "@/lib/admin/dates";
 import { formatARS, formatPct } from "@/lib/admin/money";
 import { isUuid } from "@/lib/admin/params";
+import { ensure } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -25,13 +26,15 @@ export default async function SalePage({ params }: { params: Promise<{ id: strin
     const { id } = await params;
     if (!isUuid(id)) notFound();
     const db = await getDb();
-    const { data: sale } = await db
-        .from("sales")
-        .select(
-            "*, accounts(name), customers(id, name, phone), sale_items(*, transaction_categories(name)), transactions(id, amount, voided_at, transaction_categories(name))",
-        )
-        .eq("id", id)
-        .maybeSingle();
+    const { data: sale } = ensure(
+        await db
+            .from("sales")
+            .select(
+                "*, accounts(name), customers(id, name, phone), sale_items(*, transaction_categories(name)), transactions(id, amount, voided_at, transaction_categories(name))",
+            )
+            .eq("id", id)
+            .maybeSingle(),
+    );
     if (!sale) notFound();
 
     const cost = sale.sale_items.reduce(function (s, i) {

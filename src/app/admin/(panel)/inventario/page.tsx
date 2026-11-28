@@ -14,7 +14,7 @@ import { getDb } from "@/lib/admin/auth";
 import { isLowStock } from "@/lib/admin/calc";
 import { formatARS, formatNumber } from "@/lib/admin/money";
 import { isUuid, limitParam, param, type SearchParams } from "@/lib/admin/params";
-import { fetchAll, getSettings } from "@/lib/admin/queries";
+import { fetchAll, getSettings, ensure } from "@/lib/admin/queries";
 import { matches } from "@/lib/admin/search";
 
 // Depende de la sesión: siempre por request.
@@ -32,7 +32,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Se
     const inactive = param(params, "inactivos") === "1";
     const limit = limitParam(params, 200);
 
-    const [products, { data: categories }, { data: suppliers }, { data: value }, settings] =
+    const [products, { data: categories }, { data: suppliers }, { data: value }, settings] = ensure(
         await Promise.all([
             fetchAll(function (from, to) {
                 return db
@@ -47,7 +47,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Se
             db.from("suppliers").select("id, name").order("name"),
             db.rpc("inventory_value"),
             getSettings(db),
-        ]);
+        ]),
+    );
 
     const rows = products.filter(function (p) {
         if (!inactive && !p.active) return false;

@@ -9,6 +9,7 @@ import { dayBounds, daysSince, formatDate, formatTime, todayAR } from "@/lib/adm
 import { plural } from "@/lib/admin/labels";
 import { formatARS } from "@/lib/admin/money";
 import { OPEN_STATUSES, WORK_ORDER_STATUSES } from "@/lib/admin/types";
+import { ensure } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -20,42 +21,44 @@ export default async function TodayPage() {
     const today = todayAR();
     const { from, to } = dayBounds(today);
 
-    const [txRes, salesRes, deliveredRes, openRes, lowRes, accountsRes] = await Promise.all([
-        db
-            .from("transactions")
-            .select("amount, type, account_id, transaction_categories(name, report_group)")
-            .is("voided_at", null)
-            .neq("type", "transfer")
-            .gte("occurred_at", from)
-            .lt("occurred_at", to),
-        db
-            .from("sales")
-            .select(
-                "id, number, occurred_at, total, accounts(name), customers(name), sale_items(description)",
-            )
-            .is("voided_at", null)
-            .gte("occurred_at", from)
-            .lt("occurred_at", to)
-            .order("occurred_at", { ascending: false }),
-        db
-            .from("work_orders")
-            .select("id, number, final_price, delivered_at, customers(name)")
-            .eq("status", "entregada")
-            .gte("delivered_at", from)
-            .lt("delivered_at", to)
-            .order("delivered_at", { ascending: false }),
-        db
-            .from("work_orders")
-            .select("id, number, status, received_at, promised_at, customers(name, phone)")
-            .in("status", OPEN_STATUSES)
-            .order("received_at"),
-        db
-            .from("v_low_stock")
-            .select("id, name, stock, min_stock, supplier_name")
-            .order("stock")
-            .limit(12),
-        db.from("accounts").select("id, name").order("sort_order"),
-    ]);
+    const [txRes, salesRes, deliveredRes, openRes, lowRes, accountsRes] = ensure(
+        await Promise.all([
+            db
+                .from("transactions")
+                .select("amount, type, account_id, transaction_categories(name, report_group)")
+                .is("voided_at", null)
+                .neq("type", "transfer")
+                .gte("occurred_at", from)
+                .lt("occurred_at", to),
+            db
+                .from("sales")
+                .select(
+                    "id, number, occurred_at, total, accounts(name), customers(name), sale_items(description)",
+                )
+                .is("voided_at", null)
+                .gte("occurred_at", from)
+                .lt("occurred_at", to)
+                .order("occurred_at", { ascending: false }),
+            db
+                .from("work_orders")
+                .select("id, number, final_price, delivered_at, customers(name)")
+                .eq("status", "entregada")
+                .gte("delivered_at", from)
+                .lt("delivered_at", to)
+                .order("delivered_at", { ascending: false }),
+            db
+                .from("work_orders")
+                .select("id, number, status, received_at, promised_at, customers(name, phone)")
+                .in("status", OPEN_STATUSES)
+                .order("received_at"),
+            db
+                .from("v_low_stock")
+                .select("id, name, stock, min_stock, supplier_name")
+                .order("stock")
+                .limit(12),
+            db.from("accounts").select("id, name").order("sort_order"),
+        ]),
+    );
 
     const tx = txRes.data ?? [];
     const sales = salesRes.data ?? [];

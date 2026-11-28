@@ -79,18 +79,21 @@ Las migraciones están en `supabase/migrations/` y se corren **en orden**:
 2. `20261123000002_functions.sql` — ventas, compras, órdenes, anulaciones, importación
 3. `20261123000003_reports.sql` — vistas y funciones de reportes, permisos
 4. `20261123000004_base_data.sql` — configuración, categorías, cuentas y servicios iniciales
+5. `20261128000001_grants.sql` — permisos de la Data API para usuarios logueados (los proyectos nuevos de Supabase no los dan solos)
 
 **Opción A — CLI (recomendada):**
 
 ```bash
 npx supabase login
 npx supabase link --project-ref <ref>     # el ref está en la URL del proyecto: https://<ref>.supabase.co
-npx supabase db push                      # pide la contraseña de la base
+npx supabase db push --remote             # en agentes/CI agregar --yes
 ```
 
 **Opción B — SQL Editor:** en el dashboard, **SQL Editor → New query**, pegar el contenido de cada archivo en el orden de arriba y ejecutar (Run) uno por uno.
 
 Las migraciones activan **RLS en todas las tablas**: solo un usuario logueado puede leer o escribir. La clave publishable sola no da acceso a nada.
+
+Si en producción las pantallas muestran "Algo salió mal al cargar esta pantalla" y en local andan, revisar que esté aplicada la migración 5 (sin ella, `authenticated` no puede leer las tablas).
 
 ---
 

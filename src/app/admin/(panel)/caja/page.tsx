@@ -14,7 +14,7 @@ import { cn } from "@/lib/admin/cn";
 import { addDays, dayBounds, formatDateTime, isValidDate, todayAR } from "@/lib/admin/dates";
 import { formatARS } from "@/lib/admin/money";
 import { isUuid, limitParam, param, type SearchParams } from "@/lib/admin/params";
-import { fetchAll } from "@/lib/admin/queries";
+import { fetchAll, ensure } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -41,31 +41,34 @@ export default async function CashPage({ searchParams }: { searchParams: SearchP
     const showVoided = param(params, "anulados") === "1";
     const limit = limitParam(params, 300);
 
-    const [{ data: balances }, { data: categories }, transactions] = await Promise.all([
-        db.from("v_account_balances").select("*").order("sort_order"),
-        db
-            .from("transaction_categories")
-            .select("id, name, type")
-            .order("type")
-            .order("sort_order"),
-        fetchAll(function (from, to) {
-            let q = db
-                .from("transactions")
-                .select(
-                    "id, occurred_at, type, amount, description, voided_at, sale_id, purchase_id, work_order_id, account_id, to_account_id, category_id, transaction_categories(name, report_group), accounts!transactions_account_id_fkey(name), to:accounts!transactions_to_account_id_fkey(name), suppliers(name)",
-                )
-                .gte("occurred_at", dayBounds(fromDate).from)
-                .lt("occurred_at", dayBounds(toDate).to)
-                .order("occurred_at", { ascending: false })
-                .range(from, to);
-            if (type === "income" || type === "expense" || type === "transfer")
-                q = q.eq("type", type);
-            if (isUuid(category)) q = q.eq("category_id", category);
-            if (isUuid(account)) q = q.or(`account_id.eq.${account},to_account_id.eq.${account}`);
-            if (!showVoided) q = q.is("voided_at", null);
-            return q;
-        }),
-    ]);
+    const [{ data: balances }, { data: categories }, transactions] = ensure(
+        await Promise.all([
+            db.from("v_account_balances").select("*").order("sort_order"),
+            db
+                .from("transaction_categories")
+                .select("id, name, type")
+                .order("type")
+                .order("sort_order"),
+            fetchAll(function (from, to) {
+                let q = db
+                    .from("transactions")
+                    .select(
+                        "id, occurred_at, type, amount, description, voided_at, sale_id, purchase_id, work_order_id, account_id, to_account_id, category_id, transaction_categories(name, report_group), accounts!transactions_account_id_fkey(name), to:accounts!transactions_to_account_id_fkey(name), suppliers(name)",
+                    )
+                    .gte("occurred_at", dayBounds(fromDate).from)
+                    .lt("occurred_at", dayBounds(toDate).to)
+                    .order("occurred_at", { ascending: false })
+                    .range(from, to);
+                if (type === "income" || type === "expense" || type === "transfer")
+                    q = q.eq("type", type);
+                if (isUuid(category)) q = q.eq("category_id", category);
+                if (isUuid(account))
+                    q = q.or(`account_id.eq.${account},to_account_id.eq.${account}`);
+                if (!showVoided) q = q.is("voided_at", null);
+                return q;
+            }),
+        ]),
+    );
 
     let income = 0;
     let expense = 0;

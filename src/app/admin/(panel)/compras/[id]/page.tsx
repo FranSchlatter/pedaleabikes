@@ -8,6 +8,7 @@ import { getDb } from "@/lib/admin/auth";
 import { formatDateTime } from "@/lib/admin/dates";
 import { formatARS } from "@/lib/admin/money";
 import { isUuid } from "@/lib/admin/params";
+import { ensure } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -18,11 +19,13 @@ export default async function PurchasePage({ params }: { params: Promise<{ id: s
     const { id } = await params;
     if (!isUuid(id)) notFound();
     const db = await getDb();
-    const { data: p } = await db
-        .from("purchases")
-        .select("*, suppliers(id, name), accounts(name), purchase_items(*)")
-        .eq("id", id)
-        .maybeSingle();
+    const { data: p } = ensure(
+        await db
+            .from("purchases")
+            .select("*, suppliers(id, name), accounts(name), purchase_items(*)")
+            .eq("id", id)
+            .maybeSingle(),
+    );
     if (!p) notFound();
 
     return (

@@ -6,7 +6,7 @@ import { formatDate, formatDateTime } from "@/lib/admin/dates";
 import { bikeLabel } from "@/lib/admin/labels";
 import { formatARS } from "@/lib/admin/money";
 import { isUuid } from "@/lib/admin/params";
-import { getSettings } from "@/lib/admin/queries";
+import { getSettings, ensure } from "@/lib/admin/queries";
 import { statusLabel } from "@/lib/admin/types";
 import { PrintButton } from "./PrintButton";
 
@@ -16,16 +16,18 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
     const { id } = await params;
     if (!isUuid(id)) notFound();
     const db = await getDb();
-    const [{ data: wo }, settings] = await Promise.all([
-        db
-            .from("work_orders")
-            .select(
-                "*, customers(name, phone), bikes(brand, model, wheel_size, bike_type, color), work_order_items(*)",
-            )
-            .eq("id", id)
-            .maybeSingle(),
-        getSettings(db),
-    ]);
+    const [{ data: wo }, settings] = ensure(
+        await Promise.all([
+            db
+                .from("work_orders")
+                .select(
+                    "*, customers(name, phone), bikes(brand, model, wheel_size, bike_type, color), work_order_items(*)",
+                )
+                .eq("id", id)
+                .maybeSingle(),
+            getSettings(db),
+        ]),
+    );
     if (!wo) notFound();
 
     const items = [...wo.work_order_items].sort(function (a, b) {

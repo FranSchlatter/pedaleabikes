@@ -18,6 +18,7 @@ import {
 } from "@/lib/admin/dates";
 import { formatARS, formatPct } from "@/lib/admin/money";
 import { param, type SearchParams } from "@/lib/admin/params";
+import { ensure } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -109,12 +110,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
     const prevBounds = monthBounds(prevMonth);
     const firstOfRange = monthBounds(addMonths(month, -11)).first;
 
-    const [monthlyRes, catRes, prevCatRes, itemsRes] = await Promise.all([
-        db.rpc("report_monthly", { p_from: firstOfRange, p_to: last }),
-        db.rpc("report_categories", { p_from: first, p_to: last }),
-        db.rpc("report_categories", { p_from: prevBounds.first, p_to: prevBounds.last }),
-        db.rpc("report_items", { p_from: first, p_to: last }),
-    ]);
+    const [monthlyRes, catRes, prevCatRes, itemsRes] = ensure(
+        await Promise.all([
+            db.rpc("report_monthly", { p_from: firstOfRange, p_to: last }),
+            db.rpc("report_categories", { p_from: first, p_to: last }),
+            db.rpc("report_categories", { p_from: prevBounds.first, p_to: prevBounds.last }),
+            db.rpc("report_items", { p_from: first, p_to: last }),
+        ]),
+    );
 
     const monthly: Monthly[] = (monthlyRes.data ?? []).map(function (m) {
         return {

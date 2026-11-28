@@ -9,6 +9,7 @@ import { getDb } from "@/lib/admin/auth";
 import { addDays, dayBounds, formatDateTime, isValidDate, todayAR } from "@/lib/admin/dates";
 import { formatARS } from "@/lib/admin/money";
 import { isUuid, param, type SearchParams } from "@/lib/admin/params";
+import { ensure } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -38,10 +39,9 @@ export default async function SalesPage({ searchParams }: { searchParams: Search
     if (isUuid(account)) query = query.eq("account_id", account);
     if (!showVoided) query = query.is("voided_at", null);
 
-    const [{ data: sales }, { data: accounts }] = await Promise.all([
-        query,
-        db.from("accounts").select("id, name").order("sort_order"),
-    ]);
+    const [{ data: sales }, { data: accounts }] = ensure(
+        await Promise.all([query, db.from("accounts").select("id, name").order("sort_order")]),
+    );
     const rows = sales ?? [];
     const valid = rows.filter(function (s) {
         return !s.voided_at;

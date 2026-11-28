@@ -10,7 +10,7 @@ import { isLowStock } from "@/lib/admin/calc";
 import { formatDateTime } from "@/lib/admin/dates";
 import { formatARS, formatPct } from "@/lib/admin/money";
 import { isUuid } from "@/lib/admin/params";
-import { getSettings } from "@/lib/admin/queries";
+import { getSettings, ensure } from "@/lib/admin/queries";
 import { MOVEMENT_LABELS } from "@/lib/admin/types";
 
 // Depende de la sesión: siempre por request.
@@ -23,25 +23,27 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     if (!isUuid(id)) notFound();
     const db = await getDb();
     const [{ data: p }, { data: movements }, { data: categories }, { data: suppliers }, settings] =
-        await Promise.all([
-            db
-                .from("products")
-                .select("*, categories(name), suppliers(id, name)")
-                .eq("id", id)
-                .maybeSingle(),
-            db
-                .from("stock_movements")
-                .select(
-                    "id, occurred_at, kind, quantity, stock_after, reason, sale_id, purchase_id, work_order_id",
-                )
-                .eq("product_id", id)
-                .order("occurred_at", { ascending: false })
-                .order("created_at", { ascending: false })
-                .limit(300),
-            db.from("categories").select("id, name").order("sort_order").order("name"),
-            db.from("suppliers").select("id, name").order("name"),
-            getSettings(db),
-        ]);
+        ensure(
+            await Promise.all([
+                db
+                    .from("products")
+                    .select("*, categories(name), suppliers(id, name)")
+                    .eq("id", id)
+                    .maybeSingle(),
+                db
+                    .from("stock_movements")
+                    .select(
+                        "id, occurred_at, kind, quantity, stock_after, reason, sale_id, purchase_id, work_order_id",
+                    )
+                    .eq("product_id", id)
+                    .order("occurred_at", { ascending: false })
+                    .order("created_at", { ascending: false })
+                    .limit(300),
+                db.from("categories").select("id, name").order("sort_order").order("name"),
+                db.from("suppliers").select("id, name").order("name"),
+                getSettings(db),
+            ]),
+        );
     if (!p) notFound();
 
     const cost = Number(p.cost);

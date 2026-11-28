@@ -10,6 +10,7 @@ import { getDb } from "@/lib/admin/auth";
 import { addDays, dayBounds, formatDate, isValidDate, todayAR } from "@/lib/admin/dates";
 import { formatARS } from "@/lib/admin/money";
 import { isUuid, param, type SearchParams } from "@/lib/admin/params";
+import { ensure } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -37,10 +38,9 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Se
         .limit(500);
     if (isUuid(supplier)) query = query.eq("supplier_id", supplier);
 
-    const [{ data }, { data: suppliers }] = await Promise.all([
-        query,
-        db.from("suppliers").select("id, name").order("name"),
-    ]);
+    const [{ data }, { data: suppliers }] = ensure(
+        await Promise.all([query, db.from("suppliers").select("id, name").order("name")]),
+    );
     const rows = data ?? [];
     const total = rows
         .filter(function (p) {
