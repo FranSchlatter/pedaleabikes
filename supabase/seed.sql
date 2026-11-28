@@ -133,7 +133,8 @@ declare
 begin
     for v_day in select d::date from generate_series(v_today - 92, v_today, interval '1 day') d
     loop
-        continue when extract(isodow from v_day) > 5;
+        -- Lunes a viernes de 9 a 18 y sábados a la mañana; domingo cerrado.
+        continue when extract(isodow from v_day) = 7;
 
         -- Compras de reposición: lunes, a cada proveedor con productos bajo mínimo.
         if extract(isodow from v_day) = 1 then
@@ -164,7 +165,8 @@ begin
         v_n := 2 + floor(random() * 5)::int;
         for v_i in 1..v_n
         loop
-            v_at := (v_day + time '09:05' + (random() * interval '9 hours')) at time zone tz;
+            v_at := (v_day + time '09:05' + random() * (case when extract(isodow from v_day) = 6
+                then interval '3 hours 30 minutes' else interval '9 hours' end)) at time zone tz;
             continue when v_at > now();
             v_items := '[]'::jsonb;
 
@@ -249,7 +251,8 @@ begin
         v_n := 1 + floor(random() * 3)::int;
         for v_i in 1..v_n
         loop
-            v_at := (v_day + time '09:15' + (random() * interval '5 hours')) at time zone tz;
+            v_at := (v_day + time '09:15' + random() * (case when extract(isodow from v_day) = 6
+                then interval '3 hours' else interval '5 hours' end)) at time zone tz;
             continue when v_at > now();
             select b.customer_id, b.id into v_cust, v_bike
                 from public.bikes b order by random() limit 1;
@@ -319,7 +322,7 @@ begin
                         null,
                         case
                             -- Algunas se retiran hoy, para que el panel "Hoy" tenga entregas.
-                            when v_age <= 9 and random() < 0.35
+                            when v_age <= 12 and random() < 0.3
                                 then now() - interval '15 minutes' - random() * interval '3 hours'
                             else v_at + (1 + floor(random() * 3)::int) * interval '1 day' + interval '3 hours'
                         end
