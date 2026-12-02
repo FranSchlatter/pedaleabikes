@@ -63,6 +63,9 @@ export default async function InventoryPage({ searchParams }: { searchParams: Se
     const totalValue = (value ?? []).reduce(function (s, v) {
         return s + Number(v.value);
     }, 0);
+    const totalSaleValue = (value ?? []).reduce(function (s, v) {
+        return s + Number(v.sale_value);
+    }, 0);
     const totalUnits = (value ?? []).reduce(function (s, v) {
         return s + Number(v.units);
     }, 0);
@@ -100,10 +103,14 @@ export default async function InventoryPage({ searchParams }: { searchParams: Se
             <div className="mb-3 grid gap-3 lg:grid-cols-[1fr_2fr]">
                 <div className="grid grid-cols-2 gap-3">
                     <Stat
-                        label="Valor del inventario"
+                        label="Valor al costo"
                         value={formatARS(totalValue)}
                         hint="Σ stock × costo"
-                        className="col-span-2"
+                    />
+                    <Stat
+                        label="Valor de venta"
+                        value={formatARS(totalSaleValue)}
+                        hint={`Σ stock × precio · margen ${formatARS(totalSaleValue - totalValue)}`}
                     />
                     <Stat label="Unidades" value={formatNumber(totalUnits)} />
                     <Stat
@@ -116,7 +123,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Se
                     />
                 </div>
                 <Card>
-                    <CardHeader title="Valor por categoría" />
+                    <CardHeader title="Valor por categoría" description="Al costo (venta abajo)" />
                     <ul className="grid gap-x-6 px-4 py-2 text-sm sm:grid-cols-2">
                         {(value ?? []).map(function (v) {
                             const pct = totalValue ? (Number(v.value) / totalValue) * 100 : 0;
@@ -127,6 +134,9 @@ export default async function InventoryPage({ searchParams }: { searchParams: Se
                                         <span className="font-semibold tabular-nums">
                                             {formatARS(v.value)}
                                         </span>
+                                    </div>
+                                    <div className="text-right text-xs text-muted tabular-nums">
+                                        venta {formatARS(v.sale_value)}
                                     </div>
                                     <div className="mt-1 h-1.5 rounded bg-canvas">
                                         <div

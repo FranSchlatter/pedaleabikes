@@ -1,7 +1,9 @@
+import { ReceiptTextIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { VoidButton } from "@/components/admin/VoidButton";
+import { buttonVariants } from "@/components/admin/ui/button";
 import { Badge, Card, CardHeader, PageHeader } from "@/components/admin/ui/misc";
 import { Table, TableWrap, Td, Th, Tr } from "@/components/admin/ui/table";
 import { getDb } from "@/lib/admin/auth";
@@ -47,7 +49,19 @@ export default async function SalePage({ params }: { params: Promise<{ id: strin
             <PageHeader
                 title={`Venta #${sale.number}`}
                 description={formatDateTime(sale.occurred_at)}
-                actions={sale.voided_at ? null : <VoidButton kind="sale" id={sale.id} />}
+                actions={
+                    sale.voided_at ? null : (
+                        <>
+                            <Link
+                                href={`/admin/planillas?tipo=recibo&venta=${sale.id}`}
+                                className={buttonVariants({ variant: "secondary" })}
+                            >
+                                <ReceiptTextIcon /> Recibo
+                            </Link>
+                            <VoidButton kind="sale" id={sale.id} />
+                        </>
+                    )
+                }
             />
             {sale.voided_at ? (
                 <p className="mb-3 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">

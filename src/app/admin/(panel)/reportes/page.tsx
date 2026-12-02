@@ -200,6 +200,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
             revenue: Number(i.revenue),
             margin: Number(i.revenue) - Number(i.cost),
             productId: i.product_id,
+            href: itemDetailHref(month, i),
         };
     });
     const products = items.filter(function (i) {
@@ -393,6 +394,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
+                <p className="text-xs text-muted lg:col-span-2">
+                    Tocá un ítem para ver en qué órdenes y ventas se hizo, y a qué cliente.
+                </p>
                 <RankingTable
                     title="Productos más vendidos (cantidad)"
                     rows={top(products, "quantity")}
@@ -494,6 +498,24 @@ function CategoryTable({
     );
 }
 
+// Detalle de un ítem del ranking: por producto o servicio si tiene id; si no (mano de obra o
+// ítem libre), por tipo + descripción.
+function itemDetailHref(
+    month: string,
+    item: {
+        kind: string;
+        product_id: string | null;
+        service_id: string | null;
+        description: string;
+    },
+) {
+    const query = new URLSearchParams({ mes: month, tipo: item.kind });
+    if (item.product_id) query.set("producto", item.product_id);
+    else if (item.service_id) query.set("servicio", item.service_id);
+    else query.set("desc", item.description);
+    return `/admin/reportes/item?${query.toString()}`;
+}
+
 function RankingTable({
     title,
     rows,
@@ -506,6 +528,7 @@ function RankingTable({
         revenue: number;
         margin: number;
         productId: string | null;
+        href: string;
     }[];
 }) {
     return (
@@ -531,16 +554,12 @@ function RankingTable({
                                     <Tr key={r.key}>
                                         <Td className="text-muted tabular-nums">{i + 1}</Td>
                                         <Td className="max-w-64 truncate">
-                                            {r.productId ? (
-                                                <Link
-                                                    href={`/admin/inventario/${r.productId}`}
-                                                    className="hover:underline"
-                                                >
-                                                    {r.description}
-                                                </Link>
-                                            ) : (
-                                                r.description
-                                            )}
+                                            <Link
+                                                href={r.href}
+                                                className="text-primary hover:underline"
+                                            >
+                                                {r.description}
+                                            </Link>
                                         </Td>
                                         <Td className="text-right tabular-nums">{r.quantity}</Td>
                                         <Td className="text-right tabular-nums">

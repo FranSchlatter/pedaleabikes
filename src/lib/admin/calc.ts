@@ -38,12 +38,33 @@ export function computePrice(product: PricedProduct, settings: PricingSettings) 
     return roundPrice(product.cost * (1 + margin), settings.rounding);
 }
 
-// Margen implícito de un precio de venta (para importar listas con precio y costo).
+// Margen implícito de un precio de venta (4 decimales, como la columna). Trunca en vez de
+// redondear: así costo × (1 + margen) nunca supera el precio y el redondeo hacia arriba vuelve
+// exactamente a él (redondear podía dar $100 de más).
 export function impliedMargin(cost: number, price: number) {
     if (cost <= 0 || price <= 0) {
         return null;
     }
-    return Math.round((price / cost - 1) * 10000) / 10000;
+    return Math.floor((price / cost - 1) * 10000 + 1e-6) / 10000;
+}
+
+// Máximo que entra en la columna margin numeric(6,4).
+const MAX_MARGIN = 99;
+
+// Precio de venta elegido a mano → margen que lo produce, para que el % se ajuste solo.
+// Si con el redondeo no se llega exacto (precio que no es múltiplo del redondeo, costo 0 o
+// precio por debajo del costo) queda como precio manual; el margen se informa igual si es válido.
+export function pricingFromPrice(
+    cost: number,
+    price: number,
+    settings: PricingSettings,
+): { margin: number | null; manualPrice: number | null } {
+    const margin = impliedMargin(cost, price);
+    const valid = margin !== null && margin >= 0 && margin <= MAX_MARGIN;
+    if (valid && computePrice({ cost, margin, manualPrice: null }, settings) === price) {
+        return { margin, manualPrice: null };
+    }
+    return { margin: valid ? margin : null, manualPrice: price };
 }
 
 // Margen bruto y % sobre la venta (no sobre el costo).

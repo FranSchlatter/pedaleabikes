@@ -5,11 +5,20 @@ import { StatusBadge } from "@/components/admin/StatusBadge";
 import { Card, CardHeader, EmptyState, PageHeader, Stat } from "@/components/admin/ui/misc";
 import { Table, TableWrap, Td, Th, Tr } from "@/components/admin/ui/table";
 import { getDb } from "@/lib/admin/auth";
-import { dayBounds, daysSince, formatDate, formatTime, todayAR } from "@/lib/admin/dates";
+import {
+    currentMonthAR,
+    dayBounds,
+    daysSince,
+    formatDate,
+    formatMonth,
+    formatTime,
+    monthBounds,
+    todayAR,
+} from "@/lib/admin/dates";
 import { plural } from "@/lib/admin/labels";
 import { formatARS } from "@/lib/admin/money";
 import { OPEN_STATUSES, WORK_ORDER_STATUSES } from "@/lib/admin/types";
-import { ensure } from "@/lib/admin/queries";
+import { ensure, fetchAll } from "@/lib/admin/queries";
 
 // Depende de la sesión: siempre por request.
 export const instant = false;
@@ -20,8 +29,10 @@ export default async function TodayPage() {
     const db = await getDb();
     const today = todayAR();
     const { from, to } = dayBounds(today);
+    const month = currentMonthAR();
+    const monthRange = monthBounds(month);
 
-    const [txRes, salesRes, deliveredRes, openRes, lowRes, accountsRes] = ensure(
+    const [txRes, salesRes, deliveredRes, openRes, lowRes, accountsRes, monthTx] = ensure(
         await Promise.all([
             db
                 .from("transactions")
@@ -57,8 +68,28 @@ export default async function TodayPage() {
                 .order("stock")
                 .limit(12),
             db.from("accounts").select("id, name").order("sort_order"),
+            fetchAll(function (rangeFrom, rangeTo) {
+                return db
+                    .from("transactions")
+                    .select("amount, type")
+                    .is("voided_at", null)
+                    .neq("type", "transfer")
+                    .gte("occurred_at", dayBounds(monthRange.first).from)
+                    .lt("occurred_at", dayBounds(monthRange.last).to)
+                    .range(rangeFrom, rangeTo);
+            }),
         ]),
     );
+
+    // Resultado del mes "de caja": todo lo que entró menos todo lo que salió (incluye compras de
+    // mercadería y retiros). El resultado contable está en Reportes.
+    let monthIncome = 0;
+    let monthExpense = 0;
+    for (const t of monthTx) {
+        if (t.type === "income") monthIncome += Number(t.amount);
+        else monthExpense += Number(t.amount);
+    }
+    const monthNet = monthIncome - monthExpense;
 
     const tx = txRes.data ?? [];
     const sales = salesRes.data ?? [];
@@ -125,6 +156,53 @@ export default async function TodayPage() {
                     hint="Sin compras de mercadería"
                 />
             </div>
+
+            <Card>
+                <CardHeader
+                    title={`Resultado del mes · ${formatMonth(month)}`}
+                    description="Ingresos totales − egresos totales (incluye compras de mercadería y retiros)"
+                    action={
+                        <Link
+                            href="/admin/reportes"
+                            className="text-sm font-semibold text-primary hover:underline"
+                        >
+                            Ver reportes
+                        </Link>
+                    }
+                />
+                <div className="grid grid-cols-1 gap-px bg-line sm:grid-cols-3">
+                    <div className="bg-surface px-4 py-3">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                            Ingresos
+                        </p>
+                        <p className="mt-1 text-xl font-bold tabular-nums text-success">
+                            {formatARS(monthIncome)}
+                        </p>
+                    </div>
+                    <div className="bg-surface px-4 py-3">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                            Egresos
+                        </p>
+                        <p className="mt-1 text-xl font-bold tabular-nums text-danger">
+                            {formatARS(monthExpense)}
+                        </p>
+                    </div>
+                    <div className="bg-surface px-4 py-3">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                            Resultado
+                        </p>
+                        <p
+                            className={
+                                monthNet < 0
+                                    ? "mt-1 text-xl font-bold tabular-nums text-danger"
+                                    : "mt-1 text-xl font-bold tabular-nums text-ink"
+                            }
+                        >
+                            {formatARS(monthNet)}
+                        </p>
+                    </div>
+                </div>
+            </Card>
 
             <div className="grid gap-4 xl:grid-cols-3">
                 <Card>

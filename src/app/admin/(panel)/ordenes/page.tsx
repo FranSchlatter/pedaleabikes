@@ -1,4 +1,4 @@
-import { LayoutGridIcon, ListIcon } from "lucide-react";
+import { CalendarDaysIcon, LayoutGridIcon, ListIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ExportLink } from "@/components/admin/ExportLink";
@@ -6,11 +6,22 @@ import { Filters } from "@/components/admin/Filters";
 import { OpenQuickButton } from "@/components/admin/OpenQuickButton";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { KanbanCard } from "@/components/admin/work-orders/KanbanCard";
+import { WorkOrderCalendar } from "@/components/admin/work-orders/WorkOrderCalendar";
 import { Input, Label, NativeSelect } from "@/components/admin/ui/input";
 import { Card, EmptyState, PageHeader } from "@/components/admin/ui/misc";
 import { Table, TableWrap, Td, Th, Tr } from "@/components/admin/ui/table";
 import { getDb } from "@/lib/admin/auth";
-import { addDays, dayBounds, daysSince, formatDate, isValidDate, todayAR } from "@/lib/admin/dates";
+import {
+    addDays,
+    currentMonthAR,
+    dayBounds,
+    daysSince,
+    formatDate,
+    isValidDate,
+    isValidMonth,
+    monthBounds,
+    todayAR,
+} from "@/lib/admin/dates";
 import { bikeLabel } from "@/lib/admin/labels";
 import { formatARS } from "@/lib/admin/money";
 import { param, type SearchParams } from "@/lib/admin/params";
@@ -41,7 +52,8 @@ function orderTotal(o: {
 
 export default async function WorkOrdersPage({ searchParams }: { searchParams: SearchParams }) {
     const params = await searchParams;
-    const view = param(params, "vista") === "lista" ? "lista" : "tablero";
+    const requested = param(params, "vista");
+    const view = requested === "lista" || requested === "calendario" ? requested : "tablero";
     const db = await getDb();
 
     const header = (
@@ -72,6 +84,17 @@ export default async function WorkOrdersPage({ searchParams }: { searchParams: S
                         >
                             <ListIcon className="size-4" /> Lista
                         </Link>
+                        <Link
+                            href="/admin/ordenes?vista=calendario"
+                            className={cn(
+                                "flex items-center gap-1 rounded px-2.5 py-1.5",
+                                view === "calendario"
+                                    ? "bg-ink text-chalk"
+                                    : "text-muted hover:text-ink",
+                            )}
+                        >
+                            <CalendarDaysIcon className="size-4" /> Calendario
+                        </Link>
                     </div>
                     <ExportLink table="work_orders" />
                     <OpenQuickButton kind="workOrder" label="Orden" />
@@ -79,6 +102,36 @@ export default async function WorkOrdersPage({ searchParams }: { searchParams: S
             }
         />
     );
+
+    if (view === "calendario") {
+        const month = isValidMonth(param(params, "mes")) ? param(params, "mes")! : currentMonthAR();
+        const { first, last } = monthBounds(month);
+        const { data } = ensure(
+            await db
+                .from("work_orders")
+                .select("id, number, status, received_at, customers(name)")
+                .gte("received_at", dayBounds(first).from)
+                .lt("received_at", dayBounds(last).to)
+                .order("received_at"),
+        );
+        return (
+            <div>
+                {header}
+                <WorkOrderCalendar
+                    month={month}
+                    orders={(data ?? []).map(function (o) {
+                        return {
+                            id: o.id,
+                            number: o.number,
+                            status: o.status,
+                            received_at: o.received_at,
+                            customer: o.customers?.name ?? "",
+                        };
+                    })}
+                />
+            </div>
+        );
+    }
 
     if (view === "tablero") {
         const { data } = ensure(

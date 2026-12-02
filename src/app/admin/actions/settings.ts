@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { check, runAction } from "@/lib/admin/action";
+import { check, DbError, runAction } from "@/lib/admin/action";
 
 const text = z
     .string()
@@ -45,6 +45,23 @@ export async function saveAccount(input: z.infer<typeof accountSchema>) {
     return runAction(accountSchema, input, async function ({ id, ...fields }, db) {
         if (id) check(await db.from("accounts").update(fields).eq("id", id));
         else check(await db.from("accounts").insert(fields));
+        return null;
+    });
+}
+
+const deleteAccountSchema = z.object({ id: z.uuid() });
+
+// Solo se puede borrar una cuenta que nunca se usó: si tiene movimientos, borrarla rompería el
+// historial de caja, así que se pide desactivarla.
+export async function deleteAccount(input: z.infer<typeof deleteAccountSchema>) {
+    return runAction(deleteAccountSchema, input, async function ({ id }, db) {
+        const result = await db.from("accounts").delete().eq("id", id);
+        if (result.error?.code === "23503") {
+            throw new DbError(
+                "Esta cuenta tiene movimientos registrados y no se puede eliminar sin perder el historial. Desactivala para que no aparezca más.",
+            );
+        }
+        check(result);
         return null;
     });
 }

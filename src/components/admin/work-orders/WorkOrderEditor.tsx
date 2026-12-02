@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircleIcon, PrinterIcon, Trash2Icon, UserIcon } from "lucide-react";
+import { FileTextIcon, MessageCircleIcon, PrinterIcon, Trash2Icon, UserIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -245,6 +245,12 @@ export function WorkOrderEditor({
                     >
                         <PrinterIcon /> Comprobante
                     </a>
+                    <Link
+                        className={buttonVariants({ variant: "secondary" })}
+                        href={`/admin/planillas?tipo=presupuesto&orden=${order.id}`}
+                    >
+                        <FileTextIcon /> Planilla presupuestaria
+                    </Link>
                     {order.status !== "cancelada" ? (
                         <VoidButton kind="workOrder" id={order.id} />
                     ) : null}

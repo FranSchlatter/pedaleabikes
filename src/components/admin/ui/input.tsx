@@ -31,7 +31,7 @@ export function Label({ className, ...props }: ComponentProps<"label">) {
 type FieldProps = {
     label: string;
     htmlFor?: string;
-    hint?: string;
+    hint?: React.ReactNode;
     error?: string;
     className?: string;
     children: React.ReactNode;

@@ -5,6 +5,7 @@ import {
     computePrice,
     grossMargin,
     impliedMargin,
+    pricingFromPrice,
     isLowStock,
     linesTotal,
     monthResult,
@@ -65,6 +66,35 @@ describe("impliedMargin", function () {
     it("sin costo o precio no hay margen", function () {
         expect(impliedMargin(0, 1000)).toBeNull();
         expect(impliedMargin(1000, 0)).toBeNull();
+    });
+});
+
+describe("pricingFromPrice", function () {
+    const settings = { defaultMargin: 0.8, rounding: 100 };
+
+    it("calcula el margen que lleva exactamente al precio elegido", function () {
+        expect(pricingFromPrice(1000, 1900, settings)).toEqual({ margin: 0.9, manualPrice: null });
+    });
+
+    it("no se pasa $100 por redondear el margen hacia arriba", function () {
+        // 6000 / 3333 − 1 = 0,80018… → con 0,8002 daba 6000,07 → 6100.
+        const result = pricingFromPrice(3333, 6000, settings);
+        expect(result.manualPrice).toBeNull();
+        expect(
+            computePrice({ cost: 3333, margin: result.margin, manualPrice: null }, settings),
+        ).toBe(6000);
+    });
+
+    it("queda como precio manual si no es múltiplo del redondeo", function () {
+        expect(pricingFromPrice(1000, 1850, { defaultMargin: 0.8, rounding: 100 })).toEqual({
+            margin: 0.85,
+            manualPrice: 1850,
+        });
+    });
+
+    it("precio por debajo del costo o sin costo: manual, sin margen", function () {
+        expect(pricingFromPrice(1000, 900, settings)).toEqual({ margin: null, manualPrice: 900 });
+        expect(pricingFromPrice(0, 900, settings)).toEqual({ margin: null, manualPrice: 900 });
     });
 });
 

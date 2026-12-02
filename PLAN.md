@@ -57,3 +57,15 @@ Plan del landing (terminado): `docs/PLAN-landing.md`. Decisiones: `DECISIONS.md`
 - [x] Linter de Supabase sin hallazgos: `search_path` fijo en las funciones, reparto de la OT sin tabla temporal
 - [x] Baja de clientes sin órdenes, página 404 del panel, títulos de productos/clientes sin mayúsculas forzadas
 - [x] CI en GitHub Actions (checks + base de datos)
+
+## 5. Ajustes del cliente (diciembre 2026)
+
+- [x] Inventario: el stock (y el resto de las celdas) se actualiza después de una venta sin recargar la página
+- [x] Reportes: cada servicio / producto del ranking abre su detalle (órdenes y ventas del mes, con cliente)
+- [x] Hoy: resultado del mes (ingresos totales − egresos totales)
+- [x] Configuración → Cuentas: botón para eliminar (solo cuentas sin movimientos; si no, se pide desactivar)
+- [x] Precio de venta editable (tabla y formulario): el margen se recalcula solo
+- [x] Órdenes: vista Calendario por fecha de ingreso (agenda en celular)
+- [x] Inventario: valor de venta (Σ stock × precio) además del valor al costo, también por categoría
+- [x] Comprobante: cargo por guarda a los 15 días
+- [x] Planillas: planilla presupuestaria y recibo X, con vista previa, impresión / PDF A4 y precarga desde una orden o una venta

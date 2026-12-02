@@ -69,6 +69,16 @@ Decisiones tomadas ante ambigüedades, para revisar. Primero el sistema de gesti
 - **Las páginas no se tragan errores de lectura**: toda lectura pasa por `ensure()` (`src/lib/admin/queries.ts`), que lanza el error y muestra la pantalla de error con código. Antes, un error de permisos se veía como "no hay datos".
 - `reset_business_data` es SECURITY DEFINER a propósito (necesita TRUNCATE, que `authenticated` no tiene). El advisor de Supabase lo marca como WARN: es esperado, porque el botón de Configuración la llama y la protege la confirmación "BORRAR".
 
+## Ajustes del cliente (diciembre 2026)
+
+- **Resultado del mes en Hoy**: es "de caja", como lo pidió el cliente: ingresos totales − egresos totales (incluye compras de mercadería y retiros; excluye transferencias). El resultado contable (margen bruto − gastos operativos) sigue en Reportes; la tarjeta lo aclara y enlaza.
+- **Precio de venta editable**: al elegir un precio se calcula el margen que lo produce (truncado a 4 decimales para que el redondeo hacia arriba vuelva exactamente al precio). Si el precio no se puede lograr con el redondeo (no es múltiplo de $100, costo 0 o debajo del costo) queda como precio manual ("M"). Tocar el margen a mano vuelve al precio calculado. El importador también trunca el margen implícito (antes redondeaba y podía dar $100 de más).
+- **Eliminar cuentas**: solo si nunca se usaron. Una cuenta con movimientos no se puede borrar sin romper el historial de caja: el sistema pide desactivarla.
+- **Detalle de servicios**: desde el ranking de Reportes; los ítems con id (producto/servicio) se filtran por id, la mano de obra y los ítems libres por tipo + descripción (igual que el ranking).
+- **Calendario de órdenes**: por fecha de ingreso (lo pedido), todas las órdenes del mes con color por estado. En celular, agenda por día.
+- **Planillas**: no se guardan en la base; se completan (o precargan desde una orden/venta), se imprimen o se guardan en PDF desde el navegador. Formato copiado de las planillas en papel del cliente (A4, una hoja). Los datos del negocio salen de Configuración; las redes del recibo están en `src/lib/admin/sheets.ts`.
+- **Guarda a 15 días**: la migración cambia el pie del comprobante solo si conserva el texto original.
+
 ## Bugs encontrados en la prueba de punta a punta
 
 - Supabase bloquea `DELETE`/`UPDATE` sin `WHERE` para usuarios autenticados (`pg-safeupdate`). El seed no lo detectaba porque corre como superusuario; apareció al entregar una orden desde la app. Se corrigió con `where true` en las dos sentencias afectadas y se volvieron a probar todas las funciones vía API como usuario autenticado.

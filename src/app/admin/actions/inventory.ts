@@ -2,6 +2,8 @@
 
 import { z } from "zod";
 import { check, DbError, runAction } from "@/lib/admin/action";
+import { pricingFromPrice } from "@/lib/admin/calc";
+import { getSettings } from "@/lib/admin/queries";
 
 const nullableText = z
     .string()
@@ -61,6 +63,8 @@ const quickSchema = z.discriminatedUnion("field", [
         field: z.literal("manual_price"),
         value: z.number().min(0).nullable(),
     }),
+    // Precio de venta elegido: se recalcula el margen para llegar a ese precio.
+    z.object({ id: z.uuid(), field: z.literal("price"), value: z.number().positive() }),
     z.object({ id: z.uuid(), field: z.literal("min_stock"), value: z.number().int().min(0) }),
     z.object({ id: z.uuid(), field: z.literal("stock"), value: z.number().int() }),
 ]);
@@ -76,19 +80,44 @@ export async function quickUpdateProduct(input: z.infer<typeof quickSchema>) {
                     p_reason: "Corrección desde la tabla de inventario",
                 }),
             );
+        } else if (data.field === "price") {
+            const [product, settings] = await Promise.all([
+                db.from("products").select("cost, margin").eq("id", data.id).single(),
+                getSettings(db),
+            ]);
+            const { cost, margin } = check(product);
+            const pricing = pricingFromPrice(Number(cost), data.value, {
+                defaultMargin: settings.default_margin,
+                rounding: settings.price_rounding,
+            });
+            check(
+                await db
+                    .from("products")
+                    .update({
+                        margin: pricing.margin ?? margin,
+                        manual_price: pricing.manualPrice,
+                    })
+                    .eq("id", data.id),
+            );
         } else {
             const patch =
                 data.field === "cost"
                     ? { cost: data.value }
                     : data.field === "margin"
-                      ? { margin: data.value }
+                      ? // Cambiar el margen a mano vuelve al precio calculado.
+                        { margin: data.value, manual_price: null }
                       : data.field === "manual_price"
                         ? { manual_price: data.value }
                         : { min_stock: data.value };
             check(await db.from("products").update(patch).eq("id", data.id));
         }
-        const row = check(await db.from("products").select("price").eq("id", data.id).single());
-        return { price: Number(row.price) };
+        const row = check(
+            await db.from("products").select("price, margin").eq("id", data.id).single(),
+        );
+        return {
+            price: Number(row.price),
+            margin: row.margin === null ? null : Number(row.margin),
+        };
     });
 }
 

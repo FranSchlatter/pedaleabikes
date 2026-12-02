@@ -1195,6 +1195,7 @@ export type Database = {
                 Returns: {
                     category_id: string;
                     category_name: string;
+                    sale_value: number;
                     units: number;
                     value: number;
                 }[];

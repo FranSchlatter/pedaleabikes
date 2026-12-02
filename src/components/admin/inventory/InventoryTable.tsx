@@ -26,7 +26,7 @@ export type InventoryRow = {
     active: boolean;
 };
 
-type Field = "cost" | "margin" | "stock" | "min_stock";
+type Field = "cost" | "margin" | "price" | "stock" | "min_stock";
 
 export function InventoryTable({
     rows,
@@ -63,7 +63,6 @@ export function InventoryTable({
 
 function Row({ row, defaultMargin }: { row: InventoryRow; defaultMargin: number }) {
     const [pending, startTransition] = useTransition();
-    const [price, setPrice] = useState(row.price);
     const low = isLowStock(row.stock, row.min_stock);
 
     function commit(field: Field, raw: string) {
@@ -71,7 +70,7 @@ function Row({ row, defaultMargin }: { row: InventoryRow; defaultMargin: number 
         let value: number | null;
         if (field === "margin") {
             value = text === "" ? null : (parseARS(text) ?? NaN) / 100;
-        } else if (field === "cost") {
+        } else if (field === "cost" || field === "price") {
             value = parseARS(text);
         } else {
             value = text === "" ? NaN : Math.trunc(Number(text));
@@ -79,6 +78,10 @@ function Row({ row, defaultMargin }: { row: InventoryRow; defaultMargin: number 
         const current = field === "margin" ? row.margin : row[field];
         if (value !== null && Number.isNaN(value)) {
             toast.error("Valor inválido.");
+            return false;
+        }
+        if (field === "price" && value !== null && value <= 0) {
+            toast.error("El precio tiene que ser mayor a 0.");
             return false;
         }
         if (field !== "margin" && value === null) {
@@ -96,7 +99,8 @@ function Row({ row, defaultMargin }: { row: InventoryRow; defaultMargin: number 
                 toast.error(result.error);
                 return;
             }
-            setPrice(result.data.price);
+            if (field === "price" && result.data.price !== value)
+                toast.message(`Precio de ${row.name}: ${formatARS(result.data.price)}`);
             if (field === "stock")
                 toast.success(`Stock de ${row.name}: ${value} (ajuste registrado)`);
         });
@@ -124,6 +128,7 @@ function Row({ row, defaultMargin }: { row: InventoryRow; defaultMargin: number 
             <Td className="text-xs text-muted">{row.location ?? "—"}</Td>
             <Td className="text-right">
                 <InlineCell
+                    key={row.cost}
                     initial={formatNumber(row.cost)}
                     onCommit={function (v) {
                         return commit("cost", v);
@@ -134,6 +139,7 @@ function Row({ row, defaultMargin }: { row: InventoryRow; defaultMargin: number 
             </Td>
             <Td className="text-right">
                 <InlineCell
+                    key={row.margin ?? "default"}
                     initial={row.margin === null ? "" : formatNumber(row.margin * 100)}
                     placeholder={formatNumber(defaultMargin * 100)}
                     onCommit={function (v) {
@@ -143,16 +149,32 @@ function Row({ row, defaultMargin }: { row: InventoryRow; defaultMargin: number 
                     className="w-16"
                 />
             </Td>
-            <Td className="whitespace-nowrap text-right font-semibold tabular-nums">
-                {formatARS(price)}
-                {row.manual_price !== null ? (
-                    <Badge tone="warning" className="ml-1" title="Precio manual">
-                        M
-                    </Badge>
-                ) : null}
+            <Td className="whitespace-nowrap text-right">
+                <span className="inline-flex items-center">
+                    <span className="text-sm text-muted">$</span>
+                    <InlineCell
+                        key={row.price}
+                        initial={formatNumber(row.price)}
+                        onCommit={function (v) {
+                            return commit("price", v);
+                        }}
+                        label={`Precio de venta de ${row.name}`}
+                        className="w-24 font-semibold"
+                    />
+                    {row.manual_price !== null ? (
+                        <Badge
+                            tone="warning"
+                            className="ml-1"
+                            title="Precio manual: no sigue al costo ni al margen"
+                        >
+                            M
+                        </Badge>
+                    ) : null}
+                </span>
             </Td>
             <Td className="text-right">
                 <InlineCell
+                    key={row.stock}
                     initial={String(row.stock)}
                     onCommit={function (v) {
                         return commit("stock", v);
@@ -166,6 +188,7 @@ function Row({ row, defaultMargin }: { row: InventoryRow; defaultMargin: number 
             </Td>
             <Td className="text-right">
                 <InlineCell
+                    key={row.min_stock}
                     initial={String(row.min_stock)}
                     onCommit={function (v) {
                         return commit("min_stock", v);
@@ -181,6 +204,9 @@ function Row({ row, defaultMargin }: { row: InventoryRow; defaultMargin: number 
     );
 }
 
+// Guarda lo que se tipea en estado local; quien la usa le pasa `key` = valor actual, así cuando
+// los datos cambian desde otro lado (una venta, un ajuste) la celda se vuelve a montar con el
+// valor nuevo en vez de quedarse con el viejo.
 function InlineCell({
     initial,
     onCommit,

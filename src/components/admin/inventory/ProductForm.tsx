@@ -16,7 +16,7 @@ import {
 } from "@/components/admin/ui/dialog";
 import { Field, Input, NativeSelect, Textarea } from "@/components/admin/ui/input";
 import { MoneyInput } from "@/components/admin/ui/money-input";
-import { computePrice } from "@/lib/admin/calc";
+import { computePrice, pricingFromPrice } from "@/lib/admin/calc";
 import { formatARS, formatNumber, parseARS } from "@/lib/admin/money";
 import type { Option } from "@/lib/admin/types";
 
@@ -246,33 +246,64 @@ function ProductDialog({
                                 onChange={function (e) {
                                     setMarginText(e.target.value);
                                     const n = parseARS(e.target.value);
-                                    set(
-                                        "margin",
-                                        e.target.value.trim() === "" || n === null ? null : n / 100,
-                                    );
+                                    // Tocar el margen vuelve al precio calculado.
+                                    setData(function (d) {
+                                        return {
+                                            ...d,
+                                            margin:
+                                                e.target.value.trim() === "" || n === null
+                                                    ? null
+                                                    : n / 100,
+                                            manual_price: null,
+                                        };
+                                    });
                                 }}
                                 className="text-right"
                             />
                         </Field>
                         <Field
-                            label="Precio manual (opcional)"
-                            hint="Solo para excepciones: ignora costo y margen"
+                            label="Precio de venta"
+                            className="sm:col-span-2"
+                            hint={
+                                data.manual_price !== null ? (
+                                    <>
+                                        Precio fijo: no sigue al costo ni al margen.{" "}
+                                        <button
+                                            type="button"
+                                            className="font-semibold text-primary hover:underline"
+                                            onClick={function () {
+                                                set("manual_price", null);
+                                            }}
+                                        >
+                                            Volver al calculado
+                                        </button>
+                                    </>
+                                ) : (
+                                    `Costo × (1 + margen), redondeado hacia arriba a ${formatARS(rounding)}. Si lo cambiás, el margen se ajusta solo.`
+                                )
+                            }
                         >
                             <MoneyInput
-                                value={data.manual_price}
+                                value={price}
                                 onValueChange={function (v) {
-                                    set("manual_price", v);
+                                    if (v === null || v <= 0) return;
+                                    const pricing = pricingFromPrice(data.cost ?? 0, v, {
+                                        defaultMargin,
+                                        rounding,
+                                    });
+                                    setData(function (d) {
+                                        return {
+                                            ...d,
+                                            margin: pricing.margin ?? d.margin,
+                                            manual_price: pricing.manualPrice,
+                                        };
+                                    });
+                                    if (pricing.margin !== null)
+                                        setMarginText(formatNumber(pricing.margin * 100));
                                 }}
+                                className="text-base font-bold"
                             />
                         </Field>
-                        <div className="flex flex-col justify-center rounded-md bg-info-soft px-3 py-2">
-                            <span className="text-xs font-semibold uppercase tracking-wide text-muted">
-                                Precio de venta
-                            </span>
-                            <span className="text-xl font-bold tabular-nums">
-                                {formatARS(price)}
-                            </span>
-                        </div>
                         {!editing ? (
                             <Field
                                 label="Stock inicial"

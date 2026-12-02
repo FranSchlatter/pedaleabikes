@@ -3,6 +3,7 @@
 import {
     Building2Icon,
     ChartColumnIcon,
+    FileTextIcon,
     HouseIcon,
     LogOutIcon,
     MenuIcon,
@@ -32,6 +33,7 @@ const NAV = [
     { href: "/admin/clientes", label: "Clientes", icon: UsersIcon },
     { href: "/admin/caja", label: "Caja", icon: WalletIcon },
     { href: "/admin/reportes", label: "Reportes", icon: ChartColumnIcon },
+    { href: "/admin/planillas", label: "Planillas", icon: FileTextIcon },
     { href: "/admin/configuracion", label: "Configuración", icon: SettingsIcon },
 ];
 

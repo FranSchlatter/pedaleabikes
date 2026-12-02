@@ -1,9 +1,10 @@
 "use client";
 
-import { DownloadIcon, PlusIcon, SaveIcon } from "lucide-react";
+import { DownloadIcon, PlusIcon, SaveIcon, Trash2Icon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
+    deleteAccount,
     resetBusinessData,
     saveAccount,
     saveCategory,
@@ -217,6 +218,7 @@ function EditableList({
     rows,
     blank,
     onSave,
+    onDelete,
 }: {
     title: string;
     description?: string;
@@ -224,6 +226,8 @@ function EditableList({
     rows: Row[];
     blank: Row;
     onSave: (row: Row) => Promise<ActionResult<null>>;
+    // Si está, cada fila existente muestra un botón para eliminarla (con confirmación).
+    onDelete?: { describe: (row: Row) => string; run: (row: Row) => Promise<ActionResult<null>> };
 }) {
     const [adding, setAdding] = useState(false);
     return (
@@ -265,6 +269,7 @@ function EditableList({
                                     row={row}
                                     columns={columns}
                                     onSave={onSave}
+                                    onDelete={onDelete}
                                 />
                             );
                         })}
@@ -296,12 +301,14 @@ function EditableRow({
     onSave,
     isNew = false,
     onCancel,
+    onDelete,
 }: {
     row: Row;
     columns: Column[];
     onSave: (row: Row) => Promise<ActionResult<null>>;
     isNew?: boolean;
     onCancel?: () => void;
+    onDelete?: { describe: (row: Row) => string; run: (row: Row) => Promise<ActionResult<null>> };
 }) {
     const [data, setData] = useState<Row>(row);
     const [pending, startTransition] = useTransition();
@@ -397,6 +404,29 @@ function EditableRow({
                         ✕
                     </Button>
                 ) : null}
+                {!isNew && onDelete ? (
+                    <Confirm
+                        title={`¿Eliminar ${onDelete.describe(row)}?`}
+                        description="Se borra definitivamente. Si tiene movimientos no se puede eliminar: en ese caso desactivala."
+                        confirmLabel="Eliminar"
+                        trigger={
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                aria-label={`Eliminar ${onDelete.describe(row)}`}
+                                title="Eliminar"
+                            >
+                                <Trash2Icon className="text-danger" />
+                            </Button>
+                        }
+                        onConfirm={async function () {
+                            const result = await onDelete.run(row);
+                            // Si no se pudo (tiene movimientos) se cierra igual: el aviso explica qué hacer.
+                            if (!result.ok) toast.error(result.error);
+                            else toast.success("Eliminada");
+                        }}
+                    />
+                ) : null}
             </td>
         </tr>
     );
@@ -437,6 +467,14 @@ export function AccountsEditor({ rows }: { rows: Row[] }) {
                     active: Boolean(r.active),
                     sort_order: Number(r.sort_order) || 0,
                 });
+            }}
+            onDelete={{
+                describe: function (r) {
+                    return `la cuenta “${String(r.name)}”`;
+                },
+                run: function (r) {
+                    return deleteAccount({ id: String(r.id) });
+                },
             }}
         />
     );
